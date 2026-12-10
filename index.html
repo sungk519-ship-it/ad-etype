@@ -265,6 +265,9 @@
         <select id="filterCompany" onchange="renderTable()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white text-slate-800 focus:outline-none focus:border-brand-500">
           <option value="">업체 구분 전체</option>
         </select>
+        <button type="button" onclick="sortInventoryByCategory()" title="흩어진 품목들을 같은 구분끼리 자동으로 모아 정렬합니다" class="px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition flex items-center gap-1 cursor-pointer">
+          <i class="fa-solid fa-layer-group text-slate-500"></i> 구분별 정렬
+        </button>
       </div>
 
       <div class="relative w-full sm:w-72">
@@ -279,6 +282,7 @@
         <table class="w-full text-left text-xs border-collapse">
           <thead>
             <tr class="bg-slate-100/90 text-slate-700 font-bold border-b border-slate-200 select-none">
+              <th class="py-2.5 px-2 text-center whitespace-nowrap w-[72px]">순서</th>
               <th class="py-2.5 px-3 whitespace-nowrap min-w-[100px]">구분</th>
               <th class="py-2.5 px-3 whitespace-nowrap min-w-[95px]">업체 구분</th>
               <th class="py-2.5 px-3 whitespace-nowrap min-w-[130px]">품목명</th>
@@ -671,6 +675,8 @@
     let isPushing = false;
     let lastPushAt = 0;
     let hasInitialPullCompleted = false;
+    let draggedItemId = null;
+    let orderPushTimer = null;
 
     const norm = str => (str || '').toLowerCase().replace(/\s+/g, '');
     const cleanNote = str => String(str || '').replace(/[\r\n]+/g, ' ').trim();
@@ -1530,7 +1536,7 @@
       if (inventory.length === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="8" class="text-center py-10 text-slate-400 text-xs font-medium">
+            <td colspan="9" class="text-center py-10 text-slate-400 text-xs font-medium">
               ${hasInitialPullCompleted
                 ? '등록된 재고 품목이 없습니다. 상단 [신규 품목 추가] 또는 [실시간 동기화]를 눌러주세요.'
                 : '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>구글 시트에서 최신 재고 데이터를 불러오는 중입니다...'}
@@ -1564,7 +1570,7 @@
       if (filtered.length === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="8" class="text-center py-8 text-slate-400 text-xs font-medium">
+            <td colspan="9" class="text-center py-8 text-slate-400 text-xs font-medium">
               조건에 일치하는 품목이 없습니다.
             </td>
           </tr>
@@ -1572,7 +1578,9 @@
         return;
       }
 
-      tbody.innerHTML = filtered.map(item => {
+      const isFiltered = Boolean(catFilter || compFilter || keyword);
+
+      tbody.innerHTML = filtered.map((item, idx) => {
         let catBadge = 'bg-slate-100 text-slate-700';
         if (item.category === '반제품 SET') catBadge = 'bg-blue-100 text-blue-800';
         else if (item.category === 'TOP COVER') catBadge = 'bg-purple-100 text-purple-800';
@@ -1591,8 +1599,31 @@
           ? `<span class="font-bold text-emerald-700">${parseNum(item.good).toLocaleString()}</span>`
           : '<span class="text-slate-300">0</span>';
 
+        const isFirst = idx === 0;
+        const isLast = idx === filtered.length - 1;
+        const orderControls = isFiltered
+          ? `<span title="필터/검색 해제 후 순서 변경 가능" class="text-slate-300 text-[11px] cursor-not-allowed"><i class="fa-solid fa-grip-vertical"></i></span>`
+          : `<div class="flex items-center justify-center gap-0.5">
+               <span title="드래그하여 순서 변경" class="text-slate-400 hover:text-slate-600 cursor-grab active:cursor-grabbing px-1 py-0.5">
+                 <i class="fa-solid fa-grip-vertical text-[11px]"></i>
+               </span>
+               <button type="button" onclick="moveItemOrder(${item.id}, -1)" ${isFirst ? 'disabled' : ''} title="위로 이동" class="w-5 h-5 rounded flex items-center justify-center transition ${isFirst ? 'text-slate-200 cursor-not-allowed' : 'text-slate-500 hover:bg-slate-200 hover:text-slate-800 cursor-pointer'}">
+                 <i class="fa-solid fa-chevron-up text-[9px]"></i>
+               </button>
+               <button type="button" onclick="moveItemOrder(${item.id}, 1)" ${isLast ? 'disabled' : ''} title="아래로 이동" class="w-5 h-5 rounded flex items-center justify-center transition ${isLast ? 'text-slate-200 cursor-not-allowed' : 'text-slate-500 hover:bg-slate-200 hover:text-slate-800 cursor-pointer'}">
+                 <i class="fa-solid fa-chevron-down text-[9px]"></i>
+               </button>
+             </div>`;
+
+        const dragAttrs = isFiltered
+          ? ''
+          : `draggable="true" ondragstart="handleRowDragStart(event, ${item.id})" ondragover="handleRowDragOver(event)" ondragleave="handleRowDragLeave(event)" ondrop="handleRowDrop(event, ${item.id})" ondragend="handleRowDragEnd(event)"`;
+
         return `
-          <tr class="hover:bg-slate-50/80 transition-colors">
+          <tr data-item-id="${item.id}" ${dragAttrs} class="hover:bg-slate-50/80 transition-colors">
+            <td class="py-2.5 px-2 text-center whitespace-nowrap select-none">
+              ${orderControls}
+            </td>
             <td class="py-2.5 px-3 whitespace-nowrap">
               <span class="text-[11px] font-bold px-2 py-0.5 rounded ${catBadge}">
                 ${escapeHtml(item.category)}
@@ -2038,6 +2069,113 @@
       modal.classList.remove('flex');
     }
 
+    function scheduleOrderPush(delayMs = 700) {
+      lastPushAt = Date.now();
+      if (orderPushTimer) clearTimeout(orderPushTimer);
+      orderPushTimer = setTimeout(() => {
+        orderPushTimer = null;
+        pushToGoogleSheet();
+      }, delayMs);
+    }
+
+    function moveItemOrder(id, direction) {
+      const idx = inventory.findIndex(i => Number(i.id) === Number(id));
+      if (idx === -1) return;
+      const targetIdx = idx + direction;
+      if (targetIdx < 0 || targetIdx >= inventory.length) return;
+
+      const [moved] = inventory.splice(idx, 1);
+      inventory.splice(targetIdx, 0, moved);
+
+      saveState();
+      renderTable();
+      scheduleOrderPush(700);
+    }
+
+    function handleRowDragStart(event, id) {
+      const tag = (event.target && event.target.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') {
+        event.preventDefault();
+        return;
+      }
+      draggedItemId = Number(id);
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', String(id));
+      }
+      if (event.currentTarget) {
+        event.currentTarget.classList.add('opacity-50', 'bg-blue-50');
+      }
+    }
+
+    function handleRowDragOver(event) {
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      const tr = event.currentTarget;
+      if (!tr || Number(tr.dataset.itemId) === draggedItemId) return;
+      tr.classList.add('border-t-2', 'border-t-blue-500');
+    }
+
+    function handleRowDragLeave(event) {
+      const tr = event.currentTarget;
+      if (tr) tr.classList.remove('border-t-2', 'border-t-blue-500');
+    }
+
+    function handleRowDrop(event, targetId) {
+      event.preventDefault();
+      const tr = event.currentTarget;
+      if (tr) tr.classList.remove('border-t-2', 'border-t-blue-500');
+
+      const fromId = draggedItemId != null
+        ? draggedItemId
+        : Number(event.dataTransfer ? event.dataTransfer.getData('text/plain') : NaN);
+      const toId = Number(targetId);
+      draggedItemId = null;
+
+      if (!fromId || !toId || fromId === toId) return;
+
+      const fromIdx = inventory.findIndex(i => Number(i.id) === fromId);
+      const toIdx = inventory.findIndex(i => Number(i.id) === toId);
+      if (fromIdx === -1 || toIdx === -1) return;
+
+      const [moved] = inventory.splice(fromIdx, 1);
+      inventory.splice(toIdx, 0, moved);
+
+      saveState();
+      renderTable();
+      scheduleOrderPush(300);
+      showToast('품목 순서가 변경되었습니다.', 'info');
+    }
+
+    function handleRowDragEnd(event) {
+      draggedItemId = null;
+      if (event.currentTarget) {
+        event.currentTarget.classList.remove('opacity-50', 'bg-blue-50', 'border-t-2', 'border-t-blue-500');
+      }
+    }
+
+    function sortInventoryByCategory() {
+      if (inventory.length <= 1) return;
+      const categoryOrder = [];
+      inventory.forEach(item => {
+        const key = norm(item.category);
+        if (!categoryOrder.includes(key)) categoryOrder.push(key);
+      });
+
+      const grouped = [];
+      categoryOrder.forEach(catKey => {
+        inventory.forEach(item => {
+          if (norm(item.category) === catKey) grouped.push(item);
+        });
+      });
+
+      inventory = grouped;
+      saveState();
+      renderTable();
+      pushToGoogleSheet();
+      showToast('같은 구분끼리 품목 순서가 정렬되었습니다.', 'success');
+    }
+
     function saveNewItem() {
       const cat = document.getElementById('newCategory').value.trim();
       const comp = document.getElementById('newCompany').value.trim();
@@ -2053,8 +2191,7 @@
 
       const newId = (inventory.length > 0) ? Math.max(...inventory.map(i => Number(i.id) || 0)) + 1 : 1;
       const totalQty = goodQty + defectQty;
-
-      inventory.push({
+      const newItem = {
         id: newId,
         category: cat,
         company: comp,
@@ -2063,7 +2200,21 @@
         defect: defectQty,
         good: goodQty,
         note: note
-      });
+      };
+
+      // 같은 구분의 마지막 품목 바로 아래에 자동 삽입 (신규 구분이면 맨 아래 추가)
+      let insertIdx = -1;
+      for (let i = inventory.length - 1; i >= 0; i--) {
+        if (norm(inventory[i].category) === norm(cat)) {
+          insertIdx = i + 1;
+          break;
+        }
+      }
+      if (insertIdx !== -1) {
+        inventory.splice(insertIdx, 0, newItem);
+      } else {
+        inventory.push(newItem);
+      }
 
       const recordId = `${Date.now()}_${Math.floor(Math.random() * 1000)}`;
 
