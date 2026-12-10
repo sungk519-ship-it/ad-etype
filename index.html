@@ -2636,9 +2636,10 @@
           <div class="p-4 bg-slate-800 text-white text-center">
             <h4 class="text-lg font-extrabold tracking-tight">AD E-Type 기구물 및 자재 재고 현황</h4>
           </div>
-          <div class="px-4 py-2 bg-slate-100 border-b border-slate-300 flex items-center justify-between flex-wrap gap-2 text-xs font-semibold text-slate-700">
+          <div class="px-4 py-2 bg-slate-100 border-b border-slate-300 flex items-center justify-center flex-wrap gap-3 text-xs font-bold text-slate-800">
             <span>출력 기준일: ${new Date().toISOString().slice(0, 10)}</span>
-            <span>이브이쓰루 실질: <b class="text-emerald-700">${asm.evComp.actualBuildable.toLocaleString()} SET</b> · 타업체 실질: <b class="text-indigo-700">${asm.totalOtherActualBuildable.toLocaleString()} SET</b> · 공용 무지: <b>${asm.blankCoverQty.toLocaleString()} EA</b></span>
+            <span class="text-slate-300">|</span>
+            <span class="text-emerald-800">완제품 조립 가능 총량: ${asm.totalBuildable.toLocaleString()} SET</span>
           </div>
 
           <table class="w-full text-xs border-collapse">
@@ -2771,7 +2772,7 @@
         // Row 2: 기준일 및 요약 정보 바
         ws1.mergeCells('A2:H2');
         const subCell = ws1.getCell('A2');
-        subCell.value = `출력 기준일: ${todayStr}   |   이브이쓰루 실질: ${asm.evComp.actualBuildable.toLocaleString()} SET   ·   타업체 실질: ${asm.totalOtherActualBuildable.toLocaleString()} SET   ·   공용 무지: ${asm.blankCoverQty.toLocaleString()} EA`;
+        subCell.value = `출력 기준일: ${todayStr}   |   완제품 조립 가능 총량: ${asm.totalBuildable.toLocaleString()} SET`;
         subCell.font = { name: '맑은 고딕', size: 10.5, bold: true, color: { argb: 'FF1E293B' } };
         subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
         subCell.alignment = { vertical: 'middle', horizontal: 'center' };
