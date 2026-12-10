@@ -2614,69 +2614,55 @@
       const asm = calculateAssembly();
 
       if (currentExcelPreviewSheet === 1) {
-        let totalSum = 0, defectSum = 0, goodSum = 0;
-        inventory.forEach(i => {
-          totalSum += (parseNum(i.total) || 0);
-          defectSum += (parseNum(i.defect) || 0);
-          goodSum += (parseNum(i.good) || 0);
-        });
-
-        const rowsHtml = inventory.map((i, idx) => `
-          <tr class="${idx % 2 === 1 ? 'bg-slate-50/60' : 'bg-white'} border-b border-slate-200">
-            <td class="p-2 border-r border-slate-200 text-center text-slate-500 font-mono">${idx + 1}</td>
-            <td class="p-2 border-r border-slate-200 font-medium">${escapeHtml(i.category)}</td>
-            <td class="p-2 border-r border-slate-200 text-center font-medium">${escapeHtml(i.company)}</td>
-            <td class="p-2 border-r border-slate-200 font-bold">${escapeHtml(i.name)}</td>
-            <td class="p-2 border-r border-slate-200 text-right font-mono font-bold">${(parseNum(i.total)||0).toLocaleString()}</td>
-            <td class="p-2 border-r border-slate-200 text-right font-mono ${parseNum(i.defect) > 0 ? 'text-rose-600 font-bold bg-rose-50/50' : 'text-slate-400'}">${parseNum(i.defect) > 0 ? parseNum(i.defect).toLocaleString() : '-'}</td>
-            <td class="p-2 border-r border-slate-200 text-right font-mono font-bold ${parseNum(i.good) > 0 ? 'text-emerald-700 bg-emerald-50/40' : 'text-slate-400'}">${parseNum(i.good).toLocaleString()}</td>
-            <td class="p-2 text-slate-600 text-xs">${escapeHtml(cleanNote(i.note))}</td>
+        const rowsHtml = inventory.map((i, idx) => {
+          const prevCat = idx > 0 ? inventory[idx - 1].category : i.category;
+          const catChanged = idx > 0 && prevCat !== i.category;
+          const topBorder = catChanged ? 'border-t-2 border-t-slate-400' : '';
+          return `
+          <tr class="${idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'} border-b border-slate-200 ${topBorder}">
+            <td class="py-2.5 px-2 border-r border-slate-200 text-center text-slate-500 font-mono">${idx + 1}</td>
+            <td class="py-2.5 px-3 border-r border-slate-200 text-center font-bold text-slate-700">${escapeHtml(i.category)}</td>
+            <td class="py-2.5 px-3 border-r border-slate-200 text-center font-medium text-slate-700">${escapeHtml(i.company)}</td>
+            <td class="py-2.5 px-3 border-r border-slate-200 font-bold text-slate-900">${escapeHtml(i.name)}</td>
+            <td class="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-semibold text-slate-800">${(parseNum(i.total)||0).toLocaleString()}</td>
+            <td class="py-2.5 px-3 border-r border-slate-200 text-right font-mono ${parseNum(i.defect) > 0 ? 'text-rose-600 font-bold bg-rose-50/70' : 'text-slate-400'}">${parseNum(i.defect) > 0 ? parseNum(i.defect).toLocaleString() : '-'}</td>
+            <td class="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-bold ${parseNum(i.good) > 0 ? 'text-emerald-700' : 'text-slate-400'}">${parseNum(i.good).toLocaleString()}</td>
+            <td class="py-2.5 px-3 text-slate-600 text-xs">${escapeHtml(cleanNote(i.note))}</td>
           </tr>
-        `).join('');
+        `;
+        }).join('');
 
         container.innerHTML = `
-          <div class="p-4 bg-gradient-to-r from-slate-900 to-slate-800 text-white flex items-center justify-between flex-wrap gap-2">
-            <div>
-              <h4 class="text-base font-extrabold tracking-tight">AD E-Type 기구물 및 자재 보유 재고 현황</h4>
-              <p class="text-[11px] text-slate-300 mt-0.5">출력 기준일: ${new Date().toISOString().slice(0, 10)} | 핵심 자재 9종 (박스(대) 8:1 환산 · 에어캡 1:1)</p>
-            </div>
-            <div class="flex items-center gap-3 text-xs flex-wrap">
-              <div class="bg-slate-800/80 px-3 py-1.5 rounded border border-slate-700/60">
-                <span class="text-slate-400">완제품 가능 총량:</span>
-                <span class="font-mono font-bold text-white ml-1">${asm.totalBuildable.toLocaleString()} SET</span>
-              </div>
-              <div class="bg-slate-800/80 px-3 py-1.5 rounded border border-slate-700/60">
-                <span class="text-emerald-300">이브이쓰루 실질:</span>
-                <span class="font-mono font-bold text-emerald-400 ml-1">${asm.evComp.actualBuildable.toLocaleString()} SET</span>
-              </div>
-              <div class="bg-slate-800/80 px-3 py-1.5 rounded border border-slate-700/60">
-                <span class="text-indigo-300">타업체 실질:</span>
-                <span class="font-mono font-bold text-indigo-300 ml-1">${asm.totalOtherActualBuildable.toLocaleString()} SET</span>
-              </div>
-            </div>
+          <div class="p-4 bg-slate-800 text-white text-center">
+            <h4 class="text-lg font-extrabold tracking-tight">AD E-Type 기구물 및 자재 재고 현황</h4>
+          </div>
+          <div class="px-4 py-2 bg-slate-100 border-b border-slate-300 flex items-center justify-between flex-wrap gap-2 text-xs font-semibold text-slate-700">
+            <span>출력 기준일: ${new Date().toISOString().slice(0, 10)}</span>
+            <span>이브이쓰루 실질: <b class="text-emerald-700">${asm.evComp.actualBuildable.toLocaleString()} SET</b> · 타업체 실질: <b class="text-indigo-700">${asm.totalOtherActualBuildable.toLocaleString()} SET</b> · 공용 무지: <b>${asm.blankCoverQty.toLocaleString()} EA</b></span>
           </div>
 
           <table class="w-full text-xs border-collapse">
             <thead>
-              <tr class="bg-slate-800 text-white font-bold border-b border-slate-700">
-                <th class="p-2.5 border-r border-slate-700 text-center w-12">No</th>
-                <th class="p-2.5 border-r border-slate-700 text-left w-36">구분</th>
-                <th class="p-2.5 border-r border-slate-700 text-center w-28">업체 구분</th>
-                <th class="p-2.5 border-r border-slate-700 text-left">품목명</th>
-                <th class="p-2.5 border-r border-slate-700 text-right w-24">총수량</th>
-                <th class="p-2.5 border-r border-slate-700 text-right w-20 text-rose-300">불량</th>
-                <th class="p-2.5 border-r border-slate-700 text-right w-24 text-emerald-300">양품 (가용)</th>
-                <th class="p-2.5 text-left w-64">세부 내역 및 비고</th>
+              <tr class="bg-slate-700 text-white font-bold border-b border-slate-600">
+                <th class="py-2.5 px-2 border-r border-slate-600 text-center w-12">No</th>
+                <th class="py-2.5 px-3 border-r border-slate-600 text-center w-32">구분</th>
+                <th class="py-2.5 px-3 border-r border-slate-600 text-center w-24">업체 구분</th>
+                <th class="py-2.5 px-3 border-r border-slate-600 text-center">품목명</th>
+                <th class="py-2.5 px-3 border-r border-slate-600 text-center w-24">총수량</th>
+                <th class="py-2.5 px-3 border-r border-slate-600 text-center w-20">불량</th>
+                <th class="py-2.5 px-3 border-r border-slate-600 text-center w-24">양품 (가용)</th>
+                <th class="py-2.5 px-3 text-center w-64">세부 내역 및 비고</th>
               </tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
             <tfoot>
-              <tr class="bg-slate-100 font-bold border-t-2 border-slate-400 border-b-4 border-slate-400">
-                <td colspan="4" class="p-2.5 border-r border-slate-200 text-center font-bold text-slate-800">합 계 (Total Summary)</td>
-                <td class="p-2.5 border-r border-slate-200 text-right font-mono font-extrabold text-slate-900">${totalSum.toLocaleString()}</td>
-                <td class="p-2.5 border-r border-slate-200 text-right font-mono font-extrabold text-rose-600">${defectSum.toLocaleString()}</td>
-                <td class="p-2.5 border-r border-slate-200 text-right font-mono font-extrabold text-emerald-700">${goodSum.toLocaleString()}</td>
-                <td class="p-2.5 text-slate-500 text-xs italic">완제품 조립 가능 총량: ${asm.totalBuildable.toLocaleString()} SET</td>
+              <tr class="border-t-2 border-slate-700">
+                <td colspan="5" class="py-2.5 px-3 bg-slate-50 text-slate-500 text-[11px] border-r border-slate-200">
+                  ※ 핵심 자재 9종 기준 (박스(대) 8:1 환산 · 에어캡 1:1) · A4 세로 1장 자동 맞춤 출력
+                </td>
+                <td colspan="3" class="py-2.5 px-4 bg-emerald-50 text-right font-extrabold text-emerald-900 text-sm">
+                  완제품 조립 가능 총량: ${asm.totalBuildable.toLocaleString()} SET
+                </td>
               </tr>
             </tfoot>
           </table>
@@ -2726,7 +2712,7 @@
     }
 
     async function exportToExcel() {
-      showToast('엑셀 파일 생성 중...', 'info');
+      showToast('A4 인쇄용 엑셀 파일 생성 중...', 'info');
 
       const asm = calculateAssembly();
       const now = new Date();
@@ -2743,46 +2729,92 @@
         workbook.creator = "EVthru Inventory";
         workbook.created = now;
 
-        // ===== Sheet 1: 재고 현황 =====
-        const ws1 = workbook.addWorksheet('재고 현황', { views: [{ showGridLines: true }] });
+        const thinGray = { style: 'thin', color: { argb: 'FFCBD5E1' } };
+        const medDark = { style: 'medium', color: { argb: 'FF334155' } };
+        const catSep = { style: 'thin', color: { argb: 'FF64748B' } };
+
+        // ===== Sheet 1: 재고 현황 (A4 세로 1페이지 인쇄 최적화) =====
+        const ws1 = workbook.addWorksheet('재고 현황', {
+          views: [{ showGridLines: false }],
+          pageSetup: {
+            paperSize: 9, // A4
+            orientation: 'portrait',
+            fitToPage: true,
+            fitToWidth: 1,
+            fitToHeight: 1,
+            horizontalCentered: true,
+            verticalCentered: false,
+            margins: { left: 0.35, right: 0.35, top: 0.45, bottom: 0.45, header: 0.2, footer: 0.2 }
+          }
+        });
+
         ws1.columns = [
-          { width: 8 }, { width: 22 }, { width: 16 }, { width: 28 },
-          { width: 14 }, { width: 12 }, { width: 14 }, { width: 45 }
+          { width: 6 },   // A: No
+          { width: 15 },  // B: 구분
+          { width: 13 },  // C: 업체 구분
+          { width: 19 },  // D: 품목명
+          { width: 11.5 },// E: 총수량
+          { width: 9.5 }, // F: 불량
+          { width: 12.5 },// G: 양품(가용)
+          { width: 34 }   // H: 세부 내역 및 비고
         ];
 
-        ws1.mergeCells('B2:H2');
-        const titleCell = ws1.getCell('B2');
-        titleCell.value = 'AD E-Type 기구물 및 자재 보유 재고 현황';
-        titleCell.font = { name: 'Malgun Gothic', size: 16, bold: true, color: { argb: 'FFFFFFFF' } };
-        titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
+        // Row 1: 메인 타이틀 배너 (A1:H1 전체 폭 정렬)
+        ws1.mergeCells('A1:H1');
+        const titleCell = ws1.getCell('A1');
+        titleCell.value = 'AD E-Type 기구물 및 자재 재고 현황';
+        titleCell.font = { name: '맑은 고딕', size: 18, bold: true, color: { argb: 'FFFFFFFF' } };
+        titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
         titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
-        ws1.getRow(2).height = 36;
+        ws1.getRow(1).height = 42;
 
-        ws1.mergeCells('B3:H3');
-        const subCell = ws1.getCell('B3');
-        subCell.value = `기준일: ${todayStr} | 완제품 가능 총량: ${asm.totalBuildable} SET (이브이쓰루 실질: ${asm.evComp.actualBuildable} SET / 타업체 실질: ${asm.totalOtherActualBuildable} SET / 공용 무지: ${asm.blankCoverQty} EA) | 핵심 9종`;
-        subCell.font = { name: 'Malgun Gothic', size: 10, italic: true, color: { argb: 'FF042F2E' } };
-        subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFCCFBF1' } };
+        // Row 2: 기준일 및 요약 정보 바
+        ws1.mergeCells('A2:H2');
+        const subCell = ws1.getCell('A2');
+        subCell.value = `출력 기준일: ${todayStr}   |   이브이쓰루 실질: ${asm.evComp.actualBuildable.toLocaleString()} SET   ·   타업체 실질: ${asm.totalOtherActualBuildable.toLocaleString()} SET   ·   공용 무지: ${asm.blankCoverQty.toLocaleString()} EA`;
+        subCell.font = { name: '맑은 고딕', size: 10.5, bold: true, color: { argb: 'FF1E293B' } };
+        subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
         subCell.alignment = { vertical: 'middle', horizontal: 'center' };
-        ws1.getRow(3).height = 22;
+        for (let c = 1; c <= 8; c++) {
+          ws1.getRow(2).getCell(c).border = {
+            left: c === 1 ? medDark : undefined,
+            right: c === 8 ? medDark : undefined,
+            bottom: medDark
+          };
+        }
+        ws1.getRow(2).height = 26;
 
+        // Row 3: 여백 행
+        ws1.getRow(3).height = 10;
+
+        // Row 4: 테이블 헤더
         const headers1 = ['No', '구분', '업체 구분', '품목명', '총수량', '불량', '양품 (가용)', '세부 내역 및 비고'];
-        const headerRow1 = ws1.getRow(5);
+        const headerRow1 = ws1.getRow(4);
         headers1.forEach((h, idx) => {
-          const cell = headerRow1.getCell(idx + 1);
+          const c = idx + 1;
+          const cell = headerRow1.getCell(c);
           cell.value = h;
-          cell.font = { name: 'Malgun Gothic', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF134E4A' } };
-          cell.alignment = { vertical: 'middle', horizontal: idx === 0 || idx === 2 ? 'center' : (idx >= 4 && idx <= 6 ? 'right' : 'left') };
+          cell.font = { name: '맑은 고딕', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF334155' } };
+          cell.alignment = { vertical: 'middle', horizontal: 'center' };
+          cell.border = {
+            top: medDark,
+            bottom: medDark,
+            left: c === 1 ? medDark : { style: 'thin', color: { argb: 'FF475569' } },
+            right: c === 8 ? medDark : { style: 'thin', color: { argb: 'FF475569' } }
+          };
         });
-        headerRow1.height = 26;
+        headerRow1.height = 30;
 
-        let rIdx = 6;
+        // Data Rows (Row 5 ~)
+        let rIdx = 5;
         inventory.forEach((item, i) => {
           const r = ws1.getRow(rIdx);
           const defectVal = parseNum(item.defect) || 0;
           const goodVal = parseNum(item.good) || 0;
           const totalVal = goodVal + defectVal;
+          const prevCat = i > 0 ? inventory[i - 1].category : item.category;
+          const isCatChange = i > 0 && prevCat !== item.category;
 
           r.getCell(1).value = i + 1;
           r.getCell(2).value = item.category;
@@ -2794,84 +2826,136 @@
           r.getCell(8).value = cleanNote(item.note);
 
           r.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+          r.getCell(2).alignment = { horizontal: 'center', vertical: 'middle' };
           r.getCell(3).alignment = { horizontal: 'center', vertical: 'middle' };
+          r.getCell(4).alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
           r.getCell(5).alignment = { horizontal: 'right', vertical: 'middle' };
           r.getCell(6).alignment = { horizontal: 'right', vertical: 'middle' };
           r.getCell(7).alignment = { horizontal: 'right', vertical: 'middle' };
+          r.getCell(8).alignment = { horizontal: 'left', vertical: 'middle', indent: 1, wrapText: true };
 
           r.getCell(5).numFmt = '#,##0';
           r.getCell(6).numFmt = '#,##0;-#,##0;"-"';
           r.getCell(7).numFmt = '#,##0';
-          if (defectVal > 0) r.getCell(6).font = { color: { argb: 'FFE11D48' }, bold: true };
-          r.getCell(7).font = { color: { argb: 'FF047857' }, bold: true };
 
           const bgArgb = (i % 2 === 1) ? 'FFF8FAFC' : 'FFFFFFFF';
           for (let c = 1; c <= 8; c++) {
-            r.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgArgb } };
+            const cell = r.getCell(c);
+            cell.font = { name: '맑은 고딕', size: 11, color: { argb: 'FF0F172A' } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgArgb } };
+            cell.border = {
+              top: isCatChange ? catSep : thinGray,
+              bottom: thinGray,
+              left: c === 1 ? medDark : thinGray,
+              right: c === 8 ? medDark : thinGray
+            };
           }
-          r.height = 22;
+
+          r.getCell(1).font = { name: '맑은 고딕', size: 10.5, color: { argb: 'FF64748B' } };
+          r.getCell(2).font = { name: '맑은 고딕', size: 10.5, bold: true, color: { argb: 'FF334155' } };
+          r.getCell(4).font = { name: '맑은 고딕', size: 11, bold: true, color: { argb: 'FF0F172A' } };
+          r.getCell(5).font = { name: '맑은 고딕', size: 11, bold: true, color: { argb: 'FF1E293B' } };
+          if (defectVal > 0) {
+            r.getCell(6).font = { name: '맑은 고딕', size: 11, bold: true, color: { argb: 'FFE11D48' } };
+            r.getCell(6).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1F2' } };
+          } else {
+            r.getCell(6).font = { name: '맑은 고딕', size: 11, color: { argb: 'FF94A3B8' } };
+          }
+          r.getCell(7).font = {
+            name: '맑은 고딕',
+            size: 11,
+            bold: true,
+            color: { argb: goodVal > 0 ? 'FF047857' : 'FF94A3B8' }
+          };
+          r.getCell(8).font = { name: '맑은 고딕', size: 10.5, color: { argb: 'FF475569' } };
+
+          r.height = 27;
           rIdx++;
         });
 
-        const sumRow = ws1.getRow(rIdx);
-        sumRow.getCell(2).value = '합계 (Total Summary)';
-        if (inventory.length > 0) {
-          sumRow.getCell(5).value = { formula: `SUM(E6:E${rIdx - 1})` };
-          sumRow.getCell(6).value = { formula: `SUM(F6:F${rIdx - 1})` };
-          sumRow.getCell(7).value = { formula: `SUM(G6:G${rIdx - 1})` };
-        } else {
-          sumRow.getCell(5).value = 0;
-          sumRow.getCell(6).value = 0;
-          sumRow.getCell(7).value = 0;
-        }
-        sumRow.getCell(8).value = `완제품 조립 가능 총량: ${asm.totalBuildable} SET`;
+        // 하단 요약 바 (불필요한 품목별 수량 합계 제거 · 우측 완제품 조립 가능 총량만 강조)
+        ws1.mergeCells(`A${rIdx}:E${rIdx}`);
+        ws1.mergeCells(`F${rIdx}:H${rIdx}`);
+        const footLeft = ws1.getCell(`A${rIdx}`);
+        footLeft.value = '※ 핵심 자재 9종 기준 (박스(대) 8:1 환산 · 에어캡 1:1)';
+        footLeft.font = { name: '맑은 고딕', size: 9.5, color: { argb: 'FF64748B' } };
+        footLeft.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+
+        const footRight = ws1.getCell(`F${rIdx}`);
+        footRight.value = `완제품 조립 가능 총량: ${asm.totalBuildable.toLocaleString()} SET`;
+        footRight.font = { name: '맑은 고딕', size: 12, bold: true, color: { argb: 'FF065F46' } };
+        footRight.alignment = { vertical: 'middle', horizontal: 'right', indent: 1 };
 
         for (let c = 1; c <= 8; c++) {
-          const cell = sumRow.getCell(c);
-          cell.font = { name: 'Malgun Gothic', size: 10, bold: true };
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+          const cell = ws1.getRow(rIdx).getCell(c);
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: c >= 6 ? 'FFECFDF5' : 'FFF8FAFC' } };
+          cell.border = {
+            top: medDark,
+            bottom: medDark,
+            left: c === 1 ? medDark : (c === 6 ? thinGray : undefined),
+            right: c === 8 ? medDark : undefined
+          };
         }
-        sumRow.getCell(5).numFmt = '#,##0';
-        sumRow.getCell(6).numFmt = '#,##0';
-        sumRow.getCell(7).numFmt = '#,##0';
-        sumRow.height = 24;
+        ws1.getRow(rIdx).height = 30;
 
-        // ===== Sheet 2: 수불 및 출고불량 대장 =====
-        const ws2 = workbook.addWorksheet('수불 및 출고불량 대장', { views: [{ showGridLines: true }] });
+        // ===== Sheet 2: 수불 및 출고불량 대장 (A4 가로 1페이지 폭 맞춤) =====
+        const ws2 = workbook.addWorksheet('수불 및 출고불량 대장', {
+          views: [{ showGridLines: false }],
+          pageSetup: {
+            paperSize: 9, // A4
+            orientation: 'landscape',
+            fitToPage: true,
+            fitToWidth: 1,
+            fitToHeight: 0,
+            horizontalCentered: true,
+            margins: { left: 0.35, right: 0.35, top: 0.45, bottom: 0.45, header: 0.2, footer: 0.2 }
+          }
+        });
+
         ws2.columns = [
-          { width: 8 }, { width: 20 }, { width: 16 }, { width: 16 },
-          { width: 24 }, { width: 14 }, { width: 14 }, { width: 48 }
+          { width: 6 }, { width: 19 }, { width: 14 }, { width: 13 },
+          { width: 20 }, { width: 12 }, { width: 11 }, { width: 46 }
         ];
 
-        ws2.mergeCells('B2:H2');
-        const titleCell2 = ws2.getCell('B2');
+        ws2.mergeCells('A1:H1');
+        const titleCell2 = ws2.getCell('A1');
         titleCell2.value = 'AD E-Type 기구물 및 자재 수불 대장';
-        titleCell2.font = { name: 'Malgun Gothic', size: 15, bold: true, color: { argb: 'FFFFFFFF' } };
+        titleCell2.font = { name: '맑은 고딕', size: 16, bold: true, color: { argb: 'FFFFFFFF' } };
         titleCell2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
         titleCell2.alignment = { vertical: 'middle', horizontal: 'center' };
-        ws2.getRow(2).height = 34;
+        ws2.getRow(1).height = 38;
 
-        ws2.mergeCells('B3:H3');
-        const subCell2 = ws2.getCell('B3');
-        subCell2.value = `출력 기준일: ${todayStr} | 총 누적 기록 건수: ${historyLedger.length}건`;
-        subCell2.font = { name: 'Malgun Gothic', size: 10, italic: true, color: { argb: 'FF334155' } };
-        subCell2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+        ws2.mergeCells('A2:H2');
+        const subCell2 = ws2.getCell('A2');
+        subCell2.value = `출력 기준일: ${todayStr}   |   총 누적 기록 건수: ${historyLedger.length}건`;
+        subCell2.font = { name: '맑은 고딕', size: 10, bold: true, color: { argb: 'FF334155' } };
+        subCell2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
         subCell2.alignment = { vertical: 'middle', horizontal: 'center' };
-        ws2.getRow(3).height = 22;
+        ws2.getRow(2).height = 24;
+
+        ws2.getRow(3).height = 8;
 
         const headers2 = ['No', '일시', '구분', '업체 구분', '품목명', '수불 유형', '수량', '상세 내역 및 사유'];
-        const headerRow2 = ws2.getRow(5);
+        const headerRow2 = ws2.getRow(4);
         headers2.forEach((h, idx) => {
-          const cell = headerRow2.getCell(idx + 1);
+          const c = idx + 1;
+          const cell = headerRow2.getCell(c);
           cell.value = h;
-          cell.font = { name: 'Malgun Gothic', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+          cell.font = { name: '맑은 고딕', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
           cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF334155' } };
-          cell.alignment = { vertical: 'middle', horizontal: (idx === 0 || idx === 5) ? 'center' : (idx === 6 ? 'right' : 'left') };
+          cell.alignment = { vertical: 'middle', horizontal: 'center' };
+          cell.border = {
+            top: medDark,
+            bottom: medDark,
+            left: c === 1 ? medDark : { style: 'thin', color: { argb: 'FF475569' } },
+            right: c === 8 ? medDark : { style: 'thin', color: { argb: 'FF475569' } }
+          };
         });
-        headerRow2.height = 26;
+        headerRow2.height = 28;
 
         historyLedger.forEach((h, i) => {
-          const r = ws2.getRow(6 + i);
+          const r = ws2.getRow(5 + i);
+          const isLastRow = i === historyLedger.length - 1;
           r.getCell(1).value = i + 1;
           r.getCell(2).value = h.time || '';
           r.getCell(3).value = h.category || '';
@@ -2882,15 +2966,30 @@
           r.getCell(8).value = cleanNote(h.reason) || '-';
 
           r.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+          r.getCell(2).alignment = { horizontal: 'center', vertical: 'middle' };
+          r.getCell(3).alignment = { horizontal: 'center', vertical: 'middle' };
+          r.getCell(4).alignment = { horizontal: 'center', vertical: 'middle' };
+          r.getCell(5).alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
           r.getCell(6).alignment = { horizontal: 'center', vertical: 'middle' };
           r.getCell(7).alignment = { horizontal: 'right', vertical: 'middle' };
+          r.getCell(8).alignment = { horizontal: 'left', vertical: 'middle', indent: 1, wrapText: true };
           r.getCell(7).numFmt = '#,##0';
 
           const bgArgb = (i % 2 === 1) ? 'FFF8FAFC' : 'FFFFFFFF';
           for (let c = 1; c <= 8; c++) {
-            r.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgArgb } };
+            const cell = r.getCell(c);
+            cell.font = { name: '맑은 고딕', size: 10.5, color: { argb: 'FF0F172A' } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgArgb } };
+            cell.border = {
+              top: thinGray,
+              bottom: isLastRow ? medDark : thinGray,
+              left: c === 1 ? medDark : thinGray,
+              right: c === 8 ? medDark : thinGray
+            };
           }
-          r.height = 21;
+          r.getCell(6).font = { name: '맑은 고딕', size: 10.5, bold: true, color: { argb: 'FF1E293B' } };
+          r.getCell(7).font = { name: '맑은 고딕', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
+          r.height = 24;
         });
 
         const buffer = await workbook.xlsx.writeBuffer();
@@ -2901,7 +3000,7 @@
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-        showToast('엑셀 파일(.xlsx, 2개 시트 포함)이 다운로드되었습니다!', 'success');
+        showToast('A4 인쇄용 엑셀 파일(.xlsx)이 다운로드되었습니다!', 'success');
       } catch (err) {
         console.error('Export error:', err);
         showToast('엑셀 생성 중 오류가 발생했습니다.', 'error');
